@@ -13,7 +13,7 @@ from typing import Any
 
 import yaml
 
-from qfw_slurm_common import DEFW_LAUNCHER
+from qfw_slurm_common import client_environment
 
 from .config import ConfigurationError, GatewayConfig, load_config
 
@@ -173,17 +173,20 @@ def directory_environment(site_config: Path) -> dict[str, str]:
         "QFW_DIRSVC_CONNECT_TIMEOUT_SECONDS": str(timeout),
         "DEFW_DISABLE_DIRSVC": "no",
         "DEFW_AGENT_TYPE": "agent",
+        "DEFW_SHELL_TYPE": "cmdline",
         "DEFW_LISTEN_PORT": str(_free_tcp_port()),
         "DEFW_PARENT_ADDR": parent_address,
         "DEFW_PARENT_HOSTNAME": host,
         "DEFW_PARENT_PORT": str(port),
+        "DEFW_PARENT_NAME": endpoint_name,
     }
+    environment.update(client_environment())
     if connection_path is not None:
         environment["QFW_DIRECTORY_SERVICE_INFO"] = str(connection_path)
     return environment
 
 
-def defw_command(config: GatewayConfig, arguments: list[str]) -> list[str]:
+def defwp_command(config: GatewayConfig, arguments: list[str]) -> list[str]:
     """Build the DEFw module command after validating activation."""
 
     if not config.qfw_activation.is_file():
@@ -211,13 +214,11 @@ def defw_command(config: GatewayConfig, arguments: list[str]) -> list[str]:
         raise ConfigurationError(
             "DEFW_PREFIX is unset; activate the configured QFw installation"
         )
-    launcher = Path(defw_prefix) / "bin" / DEFW_LAUNCHER
-    if not launcher.is_file() or not os.access(launcher, os.X_OK):
-        raise ConfigurationError(
-            f"DEFw launcher does not exist: {launcher}"
-        )
+    defwp = Path(defw_prefix) / "bin" / "defwp"
+    if not defwp.is_file() or not os.access(defwp, os.X_OK):
+        raise ConfigurationError(f"DEFw launcher does not exist: {defwp}")
     return [
-        str(launcher),
+        str(defwp),
         "-m",
         "qfw_slurm_gateway",
         *arguments,
@@ -240,7 +241,7 @@ def main() -> int:
     try:
         config = load_config(args.config)
         environment = directory_environment(config.qfw_site_config)
-        command = defw_command(
+        command = defwp_command(
             config, ["--config", args.config, *args.arguments]
         )
     except ConfigurationError as error:
