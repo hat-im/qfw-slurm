@@ -7,7 +7,7 @@ import socket
 import sys
 from pathlib import Path
 
-from qfw_slurm_common import DEFW_LAUNCHER
+from qfw_slurm_common import client_environment
 
 
 class InspectionBootstrapError(RuntimeError):
@@ -56,15 +56,15 @@ def _launch(program: str, module: str, help_module: str) -> int:
             raise InspectionBootstrapError(
                 "DEFW_PREFIX is unset; activate QFw before running this command"
             )
-        launcher = Path(defw_prefix) / "bin" / DEFW_LAUNCHER
-        if not launcher.is_file() or not os.access(launcher, os.X_OK):
+        defwp = Path(defw_prefix) / "bin" / "defwp"
+        if not defwp.is_file() or not os.access(defwp, os.X_OK):
             raise InspectionBootstrapError(
-                f"DEFw launcher is not executable: {launcher}"
+                f"DEFw launcher is not executable: {defwp}"
             )
     except (InspectionBootstrapError, OSError, ValueError) as error:
         raise SystemExit(f"{program}: {error}") from error
     os.environ.update(environment)
-    command = [str(launcher), "-m", module, *sys.argv[1:]]
+    command = [str(defwp), "-m", module, *sys.argv[1:]]
     os.execv(command[0], command)
     return 127
 
@@ -112,11 +112,14 @@ def _directory_environment(site_path: Path, directory: dict) -> dict[str, str]:
         ),
         "DEFW_DISABLE_DIRSVC": "no",
         "DEFW_AGENT_TYPE": "agent",
+        "DEFW_SHELL_TYPE": "cmdline",
         "DEFW_LISTEN_PORT": str(_free_port()),
         "DEFW_PARENT_ADDR": address,
         "DEFW_PARENT_HOSTNAME": host,
         "DEFW_PARENT_PORT": str(port),
+        "DEFW_PARENT_NAME": name,
     }
+    environment.update(client_environment())
     connection_file = directory.get("connection_file")
     if connection_file:
         environment["QFW_DIRECTORY_SERVICE_INFO"] = str(connection_file)
