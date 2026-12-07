@@ -16,6 +16,11 @@
 
 SPANK_PLUGIN(spank_quantum, 1)
 
+#if SLURM_VERSION_NUMBER >= SLURM_VERSION_NUM(25, 5, 0)
+/* Scope reservation lookup failures to the job. */
+int slurm_spank_init_failure_mode = ESPANK_JOB_FAILURE;
+#endif
+
 static struct qfw_quantum_options quantum_options;
 static char config_path[QFW_CONFIG_PATH_MAX] =
 	"/etc/openqse/qfw-slurm/plugin.conf";
